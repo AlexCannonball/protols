@@ -33,8 +33,7 @@ impl WorkspaceProtoConfigs {
             .env_metadata(false)
             .cargo_metadata(false)
             .probe("protobuf")
-            .map(|lib| lib.include_paths)
-            .unwrap_or_default();
+            .map_or_default(|lib| lib.include_paths);
 
         Self {
             workspaces: HashSet::new(),
@@ -248,11 +247,11 @@ mod test {
         let folders = vec![
             WorkspaceFolder {
                 uri: Url::from_directory_path(tmpdir.path()).unwrap(),
-                name: "Test".to_string(),
+                name: "Test".to_owned(),
             },
             WorkspaceFolder {
                 uri: Url::from_directory_path(tmpdir2.path()).unwrap(),
-                name: "Test2".to_string(),
+                name: "Test2".to_owned(),
             },
         ];
 
@@ -293,11 +292,11 @@ mod test {
         let folders = vec![
             WorkspaceFolder {
                 uri: Url::from_directory_path(tmpdir.path()).unwrap(),
-                name: "Test".to_string(),
+                name: "Test".to_owned(),
             },
             WorkspaceFolder {
                 uri: Url::from_directory_path(tmpdir2.path()).unwrap(),
-                name: "Test2".to_string(),
+                name: "Test2".to_owned(),
             },
         ];
 
@@ -337,7 +336,7 @@ mod test {
 
             let folders = vec![WorkspaceFolder {
                 uri: Url::from_directory_path(tmpdir.path()).unwrap(),
-                name: "Test".to_string(),
+                name: "Test".to_owned(),
             }];
 
             let configured_data = configure_workspace_folders(&folders).await;
@@ -368,7 +367,7 @@ mod test {
 
         let folders = vec![WorkspaceFolder {
             uri: Url::from_directory_path(tmpdir.path()).unwrap(),
-            name: "Test".to_string(),
+            name: "Test".to_owned(),
         }];
 
         let configured_data = configure_workspace_folders(&folders).await;
@@ -409,7 +408,7 @@ mod test {
 
         let folders = vec![WorkspaceFolder {
             uri: Url::from_directory_path(tmpdir.path()).unwrap(),
-            name: "Test".to_string(),
+            name: "Test".to_owned(),
         }];
 
         let configured_data = configure_workspace_folders(&folders).await;
@@ -451,7 +450,7 @@ mod test {
 
         let folders = vec![WorkspaceFolder {
             uri: Url::from_directory_path(tmpdir.path()).unwrap(),
-            name: "Test".to_string(),
+            name: "Test".to_owned(),
         }];
 
         let configured_data = configure_workspace_folders(&folders).await;

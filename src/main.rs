@@ -30,17 +30,13 @@ const FALLBACK_INCLUDE_PATH: Option<&str> = option_env!("FALLBACK_INCLUDE_PATH")
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), transport::TransportError> {
+    use tokio_util::future::FutureExt;
+
     let cli = Cli::parse();
 
     let shutdown_token = CancellationToken::new();
 
-    tokio::spawn({
-        let token = shutdown_token.clone();
-        async move {
-            utils::wait_for_shutdown_signals().await;
-            token.cancel();
-        }
-    });
+    tokio::spawn(utils::wait_for_shutdown_signals(shutdown_token.clone()));
 
     let (tx, mut rx) = tokio::sync::mpsc::channel(100);
     let (reload_handle, _log_guard) = log::install(tx);
@@ -84,8 +80,9 @@ async fn main() -> Result<(), transport::TransportError> {
 
     let (input, output) = create_transport(&cli).await?;
 
-    if shutdown_token
-        .run_until_cancelled(server.run_buffered(input, output))
+    if server
+        .run_buffered(input, output)
+        .with_cancellation_token(&shutdown_token)
         .await
         .is_none()
     {

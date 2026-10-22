@@ -4,7 +4,6 @@ description = "Language server for Protocol Buffers files"
 version = "0.15.0"
 edition = "2024"
 license = "MIT"
-homepage = "https://github.com/coder3101/protols"
 repository = "https://github.com/coder3101/protols"
 readme = "README.md"
 keywords = ["lsp", "proto"]

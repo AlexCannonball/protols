@@ -63,7 +63,7 @@ impl LspProgressChannel {
         let _ = self.client.notify::<Progress>(ProgressParams {
             token: self.token.clone(),
             value: ProgressParamsValue::WorkDone(WorkDoneProgress::Begin(WorkDoneProgressBegin {
-                title: title.to_string(),
+                title: title.to_owned(),
                 cancellable: Some(self.cancellable),
                 message: None,
                 percentage: Some(0),
@@ -130,7 +130,7 @@ impl LspProgressReporter {
             value: ProgressParamsValue::WorkDone(WorkDoneProgress::Report(
                 WorkDoneProgressReport {
                     cancellable: Some(self.cancellable),
-                    message: Some(message.to_string()),
+                    message: Some(message.to_owned()),
                     percentage: Some(scaled_pct),
                 },
             )),

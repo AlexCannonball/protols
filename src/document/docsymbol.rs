@@ -80,8 +80,7 @@ fn create_document_symbol(element: &ModelElement) -> Option<DocumentSymbol> {
         } => {
             let prefix = cardinality
                 .as_ref()
-                .map(|c| format!("{} ", c.kind))
-                .unwrap_or_default();
+                .map_or_default(|c| format!("{} ", c.kind));
 
             Some(format!("{prefix}{} (tag: {tag})", type_ref.name))
         }
@@ -104,14 +103,8 @@ fn create_document_symbol(element: &ModelElement) -> Option<DocumentSymbol> {
             response_stream,
             ..
         } => {
-            let request_prefix = request_stream
-                .as_ref()
-                .map(|_| "stream ")
-                .unwrap_or_default();
-            let response_prefix = response_stream
-                .as_ref()
-                .map(|_| "stream ")
-                .unwrap_or_default();
+            let request_prefix = request_stream.as_ref().map_or_default(|_| "stream ");
+            let response_prefix = response_stream.as_ref().map_or_default(|_| "stream ");
 
             Some(format!(
                 "{request_prefix}{} → {response_prefix}{}",
@@ -219,8 +212,7 @@ mod test {
         let symbols = state
             .get_document(&uri, CancellationToken::new())
             .await
-            .map(|document| document.document_symbols())
-            .unwrap_or_default();
+            .map_or_default(|document| document.document_symbols());
 
         assert_eq!(symbols, [] as [DocumentSymbol; 0]);
 
@@ -236,8 +228,7 @@ mod test {
         let symbols_minimal = state_minimal
             .get_document(&uri, CancellationToken::new())
             .await
-            .map(|document| document.document_symbols())
-            .unwrap_or_default();
+            .map_or_default(|document| document.document_symbols());
 
         assert_eq!(symbols_minimal, [] as [DocumentSymbol; 0]);
     }

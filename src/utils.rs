@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use async_lsp::lsp_types::{Position, Range};
-use futures::FutureExt;
+use tokio_util::sync::CancellationToken;
 use tree_sitter::{Node, Point};
 
 /// Converts a Tree-sitter [`Point`] into an LSP [`Position`].
@@ -111,51 +111,99 @@ pub fn clean_proto_comment(raw_text: &str) -> String {
     if let Some(inner) = raw_text.strip_prefix("/*")
         && let Some(uncommented) = inner.strip_suffix("*/")
     {
-        return uncommented.to_string();
+        return uncommented.to_owned();
     }
 
     if let Some(uncommented) = raw_text.strip_prefix("//") {
         return uncommented
             .strip_prefix(' ')
             .unwrap_or(uncommented)
-            .to_string();
+            .to_owned();
     }
 
-    raw_text.to_string()
+    raw_text.to_owned()
 }
 
-pub(crate) async fn wait_for_shutdown_signals() {
-    let ctrl_c = async {
-        let _ = tokio::signal::ctrl_c().await;
-        tracing::info!("Ctrl+C received");
-    }
-    .boxed();
+pub(crate) async fn wait_for_shutdown_signals(token: CancellationToken) {
+    use futures::FutureExt;
+    let mut signal_futures = Vec::new();
 
-    let os_signal = async {
-        #[cfg(unix)]
-        {
-            if let Ok(mut stream) =
-                tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-            {
-                stream.recv().await;
-                tracing::info!("SIGTERM received");
+    signal_futures.push(
+        async {
+            let _ = tokio::signal::ctrl_c().await;
+            tracing::info!("Ctrl+C received");
+        }
+        .boxed(),
+    );
+
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+
+        let unix_kinds = [
+            (SignalKind::terminate(), "SIGTERM"),
+            (SignalKind::hangup(), "SIGHUP"),
+            (SignalKind::quit(), "SIGQUIT"),
+        ];
+
+        for (kind, name) in unix_kinds {
+            if let Ok(mut stream) = signal(kind) {
+                signal_futures.push(
+                    async move {
+                        stream.recv().await;
+                        tracing::info!("{name} received");
+                    }
+                    .boxed(),
+                );
             }
         }
-
-        #[cfg(windows)]
-        {
-            if let Ok(mut stream) = tokio::signal::windows::ctrl_close() {
-                stream.recv().await;
-                tracing::info!("Windows console close event received");
-            }
-        }
-
-        #[cfg(not(any(unix, windows)))]
-        futures::future::pending::<()>().await;
     }
-    .boxed();
 
-    let _ = futures::future::select(ctrl_c, os_signal).await;
+    #[cfg(windows)]
+    {
+        use tokio::signal::windows::{ctrl_close, ctrl_logoff, ctrl_shutdown};
+
+        let windows_signals = [
+            (
+                async {
+                    ctrl_close().ok()?.recv().await;
+                    Some(())
+                }
+                .boxed(),
+                "Windows console close event",
+            ),
+            (
+                async {
+                    ctrl_logoff().ok()?.recv().await;
+                    Some(())
+                }
+                .boxed(),
+                "Windows logoff event",
+            ),
+            (
+                async {
+                    ctrl_shutdown().ok()?.recv().await;
+                    Some(())
+                }
+                .boxed(),
+                "Windows shutdown event",
+            ),
+        ];
+
+        for (mut fut, name) in windows_signals {
+            signal_futures.push(
+                async move {
+                    let _ = fut.await;
+                    tracing::info!("{name} received");
+                }
+                .boxed(),
+            );
+        }
+    }
+
+    let _ = futures::future::select_all(signal_futures).await;
+
+    token.cancel();
 }
 
 #[derive(Debug, Clone, Default)]

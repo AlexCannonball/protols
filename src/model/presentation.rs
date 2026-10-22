@@ -61,7 +61,7 @@ impl ModelElement {
             sig_markdown_overhead += Self::DEPRECATED_BANNER.len();
         }
 
-        let fqn_len = self.kind.fqn().map(|fqn| fqn.len() + 1).unwrap_or_default();
+        let fqn_len = self.kind.fqn().map_or_default(|fqn| fqn.len() + 1);
 
         let expected_sig_len = sig_markdown_overhead
             + fqn_len
@@ -194,14 +194,8 @@ impl ModelElement {
                 response_stream,
                 ..
             } => {
-                let request_prefix = request_stream
-                    .as_ref()
-                    .map(|_| "stream ")
-                    .unwrap_or_default();
-                let response_prefix = response_stream
-                    .as_ref()
-                    .map(|_| "stream ")
-                    .unwrap_or_default();
+                let request_prefix = request_stream.as_ref().map_or_default(|_| "stream ");
+                let response_prefix = response_stream.as_ref().map_or_default(|_| "stream ");
 
                 let _ = write!(
                     buffer,
