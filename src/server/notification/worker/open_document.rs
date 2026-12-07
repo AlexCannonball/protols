@@ -5,7 +5,6 @@ use async_lsp::lsp_types::DidOpenTextDocumentParams;
 use crate::server::state::DocumentVersion;
 use crate::server::state::cache::DocumentsGuardExt;
 use crate::server::state::source::SourceEntry;
-use crate::server::state::unique_uris::UniqueUris;
 
 use super::{Notification, Worker};
 
@@ -21,20 +20,13 @@ impl Worker {
             documents.set_dirty(&uri);
 
             sources.insert(
-                uri.clone(),
+                uri,
                 SourceEntry {
                     version: DocumentVersion(version),
                     content,
                 },
             );
         }
-
-        let cancel_token = self.shutdown_token.child_token();
-
-        let _ = self
-            .state
-            .query_documents_batch(UniqueUris::new(uri), cancel_token, None, false)
-            .await;
     }
 }
 

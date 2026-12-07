@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use async_lsp::lsp_types::notification::{DidCreateFiles, Notification as N};
+use async_lsp::lsp_types::notification::DidCreateFiles;
 use async_lsp::lsp_types::{CreateFilesParams, Url};
 
 use crate::server::state::cache::DocumentsGuardExt;
@@ -9,6 +9,8 @@ use super::{Notification, Worker};
 
 impl Worker {
     pub(super) async fn create_files(&mut self, params: CreateFilesParams) {
+        use async_lsp::lsp_types::notification::Notification;
+
         let uris: Vec<_> = params
             .files
             .iter()

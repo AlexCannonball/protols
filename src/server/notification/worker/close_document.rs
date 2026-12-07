@@ -1,5 +1,5 @@
 use async_lsp::lsp_types::DidCloseTextDocumentParams;
-use async_lsp::lsp_types::notification::{DidCloseTextDocument, Notification as N};
+use async_lsp::lsp_types::notification::DidCloseTextDocument;
 
 use crate::server::state::cache::DocumentsGuardExt;
 
@@ -7,7 +7,11 @@ use super::{Notification, Worker};
 
 impl Worker {
     pub(super) async fn close_document(&mut self, params: DidCloseTextDocumentParams) {
+        use async_lsp::lsp_types::notification::Notification;
+
         let uri = params.text_document.uri;
+
+        self.diagnostic_registry.mark_closed(&uri).await;
 
         {
             let (mut documents, mut sources) = self.state.write_lock_all().await;

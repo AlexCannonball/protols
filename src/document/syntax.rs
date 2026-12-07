@@ -79,6 +79,7 @@ mod test {
     use insta::assert_yaml_snapshot;
 
     use crate::document::parser::ProtoParser;
+    use crate::server::state::DocumentVersion;
     use crate::utils::compile_test_query;
 
     #[test]
@@ -87,13 +88,13 @@ mod test {
         let contents = include_str!("input/test_collect_parse_error1.proto");
         let query = &compile_test_query();
 
-        let parsed = ProtoParser::new().parse(url.clone(), contents, query);
+        let parsed = ProtoParser::new().parse(url.clone(), contents, DocumentVersion(1), query);
         assert!(parsed.is_some());
         assert_yaml_snapshot!(parsed.unwrap().collect_parse_diagnostics());
 
         let contents = include_str!("input/test_collect_parse_error2.proto");
 
-        let parsed = ProtoParser::new().parse(url, contents, query);
+        let parsed = ProtoParser::new().parse(url, contents, DocumentVersion(1), query);
         assert!(parsed.is_some());
         assert_yaml_snapshot!(parsed.unwrap().collect_parse_diagnostics());
     }

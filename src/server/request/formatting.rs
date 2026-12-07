@@ -4,7 +4,6 @@ use async_lsp::lsp_types::{
     DocumentFormattingParams, DocumentRangeFormattingParams, TextEdit, Url,
 };
 use async_lsp::{ErrorCode, ResponseError};
-use futures::FutureExt;
 use futures::future::BoxFuture;
 
 use crate::ProtoLanguageServer;
@@ -45,6 +44,8 @@ impl ProtoLanguageServer {
         F: FnOnce(Arc<ClangFormatter>, Arc<String>) -> Fut + Send + 'static,
         Fut: futures::Future<Output = Option<Vec<TextEdit>>> + Send + 'static,
     {
+        use futures::FutureExt;
+
         let state = self.state.clone();
         let config = self.configs.clone();
         let guard = self.new_request_guard();
@@ -71,9 +72,10 @@ impl ProtoLanguageServer {
             });
 
         async move {
-            guard
-                .token()
-                .run_until_cancelled(formatting_pipeline)
+            use tokio_util::future::FutureExt;
+
+            formatting_pipeline
+                .with_cancellation_token(guard.token())
                 .await
                 .unwrap_or_else(|| {
                     Err(ResponseError::new(

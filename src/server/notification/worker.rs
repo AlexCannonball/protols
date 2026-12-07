@@ -1,14 +1,17 @@
+use std::mem::DropGuard;
 use std::sync::Arc;
 
 use async_lsp::ClientSocket;
 use async_lsp::lsp_types::ProgressToken;
 use tokio::sync::RwLock;
+use tokio_util::future::FutureExt;
 use tokio_util::sync::CancellationToken;
 
 use super::super::progress::{LspProgressChannel, OptionChannelExt};
 use super::Notification;
 use crate::config::WorkspaceProtoConfigs;
 use crate::log::LogReloadHandle;
+use crate::server::diagnostic::DiagnosticRegistry;
 use crate::server::state::ProtoLanguageState;
 use crate::server::state::finalizer::FinalizerToken;
 use crate::utils::OutermostPaths;
@@ -35,6 +38,7 @@ struct Indexing {
 pub struct Worker {
     state: ProtoLanguageState,
     configs: Arc<RwLock<WorkspaceProtoConfigs>>,
+    diagnostic_registry: DiagnosticRegistry,
     client: ClientSocket,
     log_handle: LogReloadHandle,
     shutdown_token: CancellationToken,
@@ -47,8 +51,9 @@ impl Worker {
     pub fn start(
         state: ProtoLanguageState,
         configs: Arc<RwLock<WorkspaceProtoConfigs>>,
-        log_handle: LogReloadHandle,
+        diagnostic_registry: DiagnosticRegistry,
         client: ClientSocket,
+        log_handle: LogReloadHandle,
         shutdown_token: CancellationToken,
     ) -> tokio::sync::mpsc::Sender<Notification> {
         let (tx, mut rx) = tokio::sync::mpsc::channel(WORKER_MESSAGE_BUFFER);
@@ -57,20 +62,28 @@ impl Worker {
             cancel_token: shutdown_token.child_token(),
             finalized: None,
         };
+
         let mut worker = Self {
             state,
             configs,
+            diagnostic_registry,
             client,
             log_handle,
             shutdown_token,
             indexing,
         };
 
+        let state = worker.state.clone();
+
         tokio::spawn(async move {
             while let Some(event) = rx.recv().await {
+                let _processed_guard = DropGuard::new(&state, |state| {
+                    state.notify_processed();
+                });
+
                 if worker.shutdown_token.is_cancelled() && !matches!(event, Notification::Exit) {
                     tracing::info!(
-                        %event,
+                        event = event.method_name(),
                         "Skipping notification handling because shutdown is in progress."
                     );
                     continue;
@@ -128,7 +141,8 @@ impl Worker {
             channel.begin("Indexing workspace");
 
             state
-                .index_folders(paths, cancel_token_clone, channel.reporter())
+                .index_folders(paths, channel.reporter())
+                .with_cancellation_token(&cancel_token_clone)
                 .await;
 
             channel.end();

@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
 use async_lsp::lsp_types::DidChangeWorkspaceFoldersParams;
-use async_lsp::lsp_types::notification::{DidChangeWorkspaceFolders, Notification as N};
+use async_lsp::lsp_types::notification::DidChangeWorkspaceFolders;
 
 use super::{Notification, Worker};
-use crate::config::configure_workspace_folders;
+use crate::config;
 use crate::server::state::ProtoLanguageState;
 use crate::utils::OutermostPaths;
 
@@ -13,6 +13,8 @@ impl Worker {
         &mut self,
         params: DidChangeWorkspaceFoldersParams,
     ) {
+        use async_lsp::lsp_types::notification::Notification;
+
         if params.event.added.is_empty() && params.event.removed.is_empty() {
             tracing::warn!(
                 method = DidChangeWorkspaceFolders::METHOD,
@@ -27,7 +29,7 @@ impl Worker {
             let _ = finalized.await;
         }
 
-        let configured_folders = configure_workspace_folders(&params.event.added).await;
+        let configured_folders = config::configure_workspace_folders(&params.event.added).await;
 
         {
             let mut configs = self.configs.write().await;
@@ -56,6 +58,10 @@ impl Worker {
         if !removed_paths.is_empty() {
             purge_removed_workspace_folders(&self.state, &removed_paths, &new_outermost).await;
         }
+
+        self.diagnostic_registry
+            .invalidate_clean_open_epochs()
+            .await;
 
         self.refresh_file_watchers(&new_outermost).await;
 

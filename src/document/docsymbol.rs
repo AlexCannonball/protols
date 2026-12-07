@@ -153,7 +153,6 @@ fn create_document_symbol(element: &ModelElement) -> Option<DocumentSymbol> {
 mod test {
     use async_lsp::lsp_types::{DocumentSymbol, Url};
     use insta::assert_yaml_snapshot;
-    use tokio_util::sync::CancellationToken;
 
     use crate::server::state::{DocumentVersion, ProtoLanguageState};
 
@@ -166,7 +165,7 @@ mod test {
             .await;
 
         state
-            .get_document(&uri, CancellationToken::new())
+            .get_document(&uri)
             .await
             .map(|document| document.document_symbols())
             .unwrap()
@@ -210,7 +209,7 @@ mod test {
             .await;
 
         let symbols = state
-            .get_document(&uri, CancellationToken::new())
+            .get_document(&uri)
             .await
             .map_or_default(|document| document.document_symbols());
 
@@ -226,7 +225,7 @@ mod test {
             .await;
 
         let symbols_minimal = state_minimal
-            .get_document(&uri, CancellationToken::new())
+            .get_document(&uri)
             .await
             .map_or_default(|document| document.document_symbols());
 

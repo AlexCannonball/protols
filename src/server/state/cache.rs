@@ -10,16 +10,13 @@ use super::DocumentVersion;
 use super::error::CoreError;
 use crate::document::ProtoDocument;
 
-pub(super) type ParsingResult = Result<Arc<ProtoDocument>, CoreError>;
+pub(crate) type ParsingResult = Result<Arc<ProtoDocument>, CoreError>;
 
 pub(super) type SharedParsingFuture = Shared<BoxFuture<'static, ParsingResult>>;
 
 #[derive(Clone)]
 pub enum CacheEntry {
-    Ready {
-        version: DocumentVersion,
-        result: ParsingResult,
-    },
+    Ready(ParsingResult),
     Pending {
         version: DocumentVersion,
         future: SharedParsingFuture,
@@ -50,19 +47,13 @@ impl CacheEntry {
 
     pub(super) fn finalize(
         &mut self,
-        version: DocumentVersion,
+        expected_version: DocumentVersion,
         parse_result: Result<Arc<ProtoDocument>, CoreError>,
     ) {
-        if let Self::Pending {
-            version: current_version,
-            ..
-        } = self
-            && version == *current_version
+        if let Self::Pending { version, .. } = self
+            && expected_version == *version
         {
-            *self = Self::Ready {
-                version,
-                result: parse_result,
-            };
+            *self = Self::Ready(parse_result);
         }
     }
 

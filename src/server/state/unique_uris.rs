@@ -77,6 +77,15 @@ impl<V> IntoUniqueUris for std::collections::hash_map::IntoKeys<Url, V> {
     }
 }
 
+impl<V> IntoUniqueUris for std::collections::hash_map::Keys<'_, Url, V> {
+    #[inline]
+    fn into_unique_uris(self) -> UniqueUris {
+        let mut uris: Vec<_> = self.cloned().collect();
+        uris.sort_unstable();
+        UniqueUris { uris }
+    }
+}
+
 impl IntoUniqueUris for Vec<Url> {
     #[inline]
     fn into_unique_uris(self) -> UniqueUris {
